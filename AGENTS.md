@@ -54,7 +54,7 @@ Run `bun run typecheck && bun test` before finishing any change.
 | `src/icons.ts` | Inline SVG icons (logo, sparkle, pin, globe) |
 | `src/i18n.ts` | UI strings for en, ja, zh-Hans, zh-Hant, ko |
 | `public/` | Static assets: icons, `manifest.webmanifest`, `sw.js` (network-first pages, cache-first icons), `_headers`, `robots.txt`, `sitemap.xml` |
-| `host/workerd/` | Self-hosting under workerd: entry shim (disk-backed KV, static files, refresh route), `workerd.capnp`, systemd units, `deploy.sh` |
+| `host/workerd/` | Self-hosting under workerd: entry shim (disk-backed KV, static files, refresh route), `workerd.capnp`, systemd units, `deploy.sh`, server-side `install.sh` |
 | `.github/workflows/deploy.yml` | CI: typecheck + test on PRs and main; on push to main, runs `deploy.sh` over SSH |
 
 ## Data sources
@@ -93,12 +93,17 @@ Cloudflare, with the same `src/` code. The server, SSH host and proxy setup are 
   served with `_headers` rules, and `POST` to host `refresh.internal` runs the refresh.
 - workerd listens on `127.0.0.1:8790`; a reverse proxy on the server terminates TLS in front of it.
 - `budokan-refresh.timer` runs the refresh every 6h. Logs: `journalctl -u budokan`.
-- Deploy with `host/workerd/deploy.sh <ssh-host>`: bundles with Bun locally, copies over SSH into `~/budokan`,
-  pins workerd to the version in `node_modules`, and restarts the services. It deploys production, so only run
-  it when the user asks.
-- CI deploys on push to `main` with the `production` environment secrets `DEPLOY_HOST` (`user@host`),
-  `DEPLOY_SSH_KEY` (a dedicated key) and `DEPLOY_KNOWN_HOSTS`. Wrangler is only used for local dev; the
-  Cloudflare Worker has no route, cron or `workers.dev` URL.
+- Deploy with `host/workerd/deploy.sh <ssh-host>`: bundles with Bun locally and pipes a tar of `worker.js`,
+  `public/` and the workerd version (pinned to `node_modules`) to `budokan-install` (`host/workerd/install.sh`)
+  on the server, which validates it, installs it into `~/budokan` and restarts workerd. It deploys production,
+  so only run it when the user asks.
+- `deploy.sh --setup <ssh-host>` also installs `workerd.capnp`, the systemd units and `install.sh` as
+  `/usr/local/bin/budokan-install`. It needs an admin login with sudo: run it when any of those files change,
+  because CI only ships the app bundle.
+- CI deploys on push to `main` with `production` environment secrets (the environment only allows `main`):
+  `DEPLOY_HOST` (`user@host`), `DEPLOY_SSH_KEY` and `DEPLOY_KNOWN_HOSTS`. On the server that key is
+  `restrict`ed with `command="/usr/local/bin/budokan-install"`, so it can only install a bundle. Wrangler is
+  only used for local dev; the Cloudflare Worker has no route, cron or `workers.dev` URL.
 
 ## Version control
 
