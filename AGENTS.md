@@ -12,8 +12,8 @@ bun run dev:lan      # same, reachable from a phone on the LAN
 curl localhost:8787/__scheduled   # run the cron refresh locally
 bun test             # parser, merge, i18n, health tests (fixtures in test/fixtures/)
 bun run typecheck    # tsc --noEmit
-bun run deploy       # manual wrangler deploy (normally CI does this)
-bunx wrangler tail   # live logs from production
+bun run deploy <ssh-host>  # manual deploy to the workerd server (normally CI does this)
+journalctl -u budokan # live logs, on the production server
 ```
 
 Run `bun run typecheck && bun test` before finishing any change.
@@ -55,7 +55,7 @@ Run `bun run typecheck && bun test` before finishing any change.
 | `src/i18n.ts` | UI strings for en, ja, zh-Hans, zh-Hant, ko |
 | `public/` | Static assets: icons, `manifest.webmanifest`, `sw.js` (network-first pages, cache-first icons), `_headers`, `robots.txt`, `sitemap.xml` |
 | `host/workerd/` | Self-hosting under workerd: entry shim (disk-backed KV, static files, refresh route), `workerd.capnp`, systemd units, `deploy.sh` |
-| `.github/workflows/deploy.yml` | CI: typecheck + test on PRs and main; deploy on push to main |
+| `.github/workflows/deploy.yml` | CI: typecheck + test on PRs and main; on push to main, runs `deploy.sh` over SSH |
 
 ## Data sources
 
@@ -96,7 +96,9 @@ Cloudflare, with the same `src/` code. The server, SSH host and proxy setup are 
 - Deploy with `host/workerd/deploy.sh <ssh-host>`: bundles with Bun locally, copies over SSH into `~/budokan`,
   pins workerd to the version in `node_modules`, and restarts the services. It deploys production, so only run
   it when the user asks.
-- CI still runs `wrangler deploy`, but that Worker has no route, cron or `workers.dev` URL.
+- CI deploys on push to `main` with the `production` environment secrets `DEPLOY_HOST` (`user@host`),
+  `DEPLOY_SSH_KEY` (a dedicated key) and `DEPLOY_KNOWN_HOSTS`. Wrangler is only used for local dev; the
+  Cloudflare Worker has no route, cron or `workers.dev` URL.
 
 ## Version control
 

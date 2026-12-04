@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "wrangler dev --test-scheduled",
     "dev:lan": "wrangler dev --test-scheduled --ip 0.0.0.0",
-    "deploy": "wrangler deploy",
+    "deploy": "host/workerd/deploy.sh",
     "test": "bun test",
     "typecheck": "tsc --noEmit"
   },

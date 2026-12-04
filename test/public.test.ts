@@ -1,6 +1,10 @@
 import { expect, test } from "bun:test";
 import worker from "../src/index";
+import { jstNow } from "../src/dates";
 import type { Snapshot } from "../src/types";
+
+// Calendar dates outside the rolling window 404, so stay relative to today.
+const today = jstNow().date;
 
 const marker = "PRIVATE_DIAGNOSTIC_MARKER";
 function snapshot(ok: boolean): Snapshot {
@@ -8,7 +12,7 @@ function snapshot(ok: boolean): Snapshot {
   return {
     updatedAt: now,
     sources: [{ name: "eventernote", ok, count: 1, checkedAt: now, error: marker }],
-    events: [{ date: "2026-10-24", kind: "concert", headline: "Example Band", sources: [], image: "https://example.invalid/unlicensed.png" }],
+    events: [{ date: today, kind: "concert", headline: "Example Band", sources: [], image: "https://example.invalid/unlicensed.png" }],
   };
 }
 async function request(path: string, ok = true) {
@@ -41,7 +45,7 @@ test("event API exposes listings but not diagnostics or cached image URLs", asyn
 });
 
 test("HTML and structured data ignore images already cached in KV", async () => {
-  const html = await (await request("/?lang=en&date=2026-10-24")).text();
+  const html = await (await request(`/?lang=en&date=${today}`)).text();
   expect(html).toContain("Example Band");
   expect(html).not.toContain("example.invalid/unlicensed.png");
   expect(html).not.toContain(marker);
